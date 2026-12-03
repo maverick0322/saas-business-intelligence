@@ -24,7 +24,7 @@ El servicio implementará posteriormente exactamente ocho KPI administrativos:
 | AdminClinica (`GET /v1/bi/clinic/dashboard`) | Cobros registrados | Billing |
 | AdminClinica (`GET /v1/bi/clinic/dashboard`) | Estado de cortes | Billing |
 
-> **Nota de estado actual (BI-03):** BI-00, BI-01 y BI-02 se encuentran cerrados. BI-03 implementa el endpoint `GET /v1/bi/platform/dashboard` (activo cuando `BiApi:Enabled=true`) con los cuatro KPI de SuperAdmin (`platform.tenants_by_operational_state`, `bi.plan_occupancy`, `agenda.platform_appointments_activity` y `documents.platform_consumption`), conciliación de cobertura y validación temporal estricta GMT-6 ([BI-03-PLATFORM-DASHBOARD](docs/architecture/BI-03-PLATFORM-DASHBOARD.md)). `BiApi:Enabled` permanece en `false` por defecto. CU-16 continúa incompleto hasta implementar el dashboard de AdminClinica (BI-04) y la integración consolidada (BI-05).
+> **Nota de estado actual (BI-04):** BI-00 a BI-03 se encuentran cerrados. BI-04 implementa el endpoint `GET /v1/bi/clinic/dashboard` (activo cuando `BiApi:Enabled=true`) con los cuatro KPI de AdminClinica (`agenda.clinic_activity`, `clinical.completed_encounters`, `billing.clinic_payments`, `billing.clinic_cuts`) y la integración autoritativa Platform–Billing (`BI-D07-BILLING`) ([BI-04-CLINIC-DASHBOARD](docs/architecture/BI-04-CLINIC-DASHBOARD.md)). `BiApi:Enabled` permanece en `false` por defecto. La integración viva consolidada en clúster corresponde a BI-05.
 
 ## Requisitos técnicos
 
@@ -71,5 +71,6 @@ docker rm -f saas-bi-local
 - [Diseño consolidado BI-00](docs/architecture/BI-00-DESIGN.md)
 - [Seguridad y composición BI-02](docs/architecture/BI-02-SECURITY-COMPOSITION.md)
 - [Dashboard SuperAdmin BI-03](docs/architecture/BI-03-PLATFORM-DASHBOARD.md)
+- [Dashboard AdminClinica BI-04](docs/architecture/BI-04-CLINIC-DASHBOARD.md)
 - [OpenAPI v1 candidato](docs/contracts/openapi/bi.v1.candidate.yaml)
 - [Convenciones Git y CI/CD](docs/engineering/GIT-CI-CD.md)

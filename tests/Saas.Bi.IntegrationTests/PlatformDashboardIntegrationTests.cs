@@ -335,6 +335,8 @@ public sealed class PlatformDashboardIntegrationTests
             builder.UseSetting("Providers:Platform:BaseUrl", "https://platform.internal");
             builder.UseSetting("Providers:Agenda:BaseUrl", "https://agenda.internal");
             builder.UseSetting("Providers:Documents:BaseUrl", "https://documents.internal");
+            builder.UseSetting("Providers:Clinical:BaseUrl", "https://clinical.internal");
+            builder.UseSetting("Providers:Billing:BaseUrl", "https://billing.internal");
             builder.ConfigureServices(services =>
             {
                 services.ConfigureAll<HttpClientFactoryOptions>(options =>

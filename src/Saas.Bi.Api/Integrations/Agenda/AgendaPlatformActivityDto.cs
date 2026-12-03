@@ -50,3 +50,15 @@ public sealed record AgendaPlatformActivityEnvelopeDto(
     string? PeriodStartGmt6,
     string? PeriodEndGmt6,
     string? Reason);
+
+public sealed record AgendaClinicActivityDataDto(
+    long Total,
+    AgendaStatusBreakdownDto ByStatus);
+
+public sealed record AgendaClinicActivityEnvelopeDto(
+    string KpiKey,
+    string Status,
+    AgendaClinicActivityDataDto? Data,
+    string EvaluatedAtGmt6,
+    string? PeriodStartGmt6,
+    string? PeriodEndGmt6);

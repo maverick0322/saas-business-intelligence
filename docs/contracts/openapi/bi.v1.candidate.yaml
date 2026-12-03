@@ -5,10 +5,10 @@ info:
   description: |
     Especificación OpenAPI v1 **candidata** para los dashboards administrativos de CU-16 en `saas-business-intelligence`.
 
-    **Estado de implementación (BI-03):**
+    **Estado de implementación (BI-04):**
     - Sondas técnicas `GET /health/live` y `GET /health/ready` (`AllowAnonymous`, `scope: "process-only"`): implementadas.
     - `GET /v1/bi/platform/dashboard` (`SUPER_ADMIN`): implementado en BI-03 (activo cuando `BiApi:Enabled=true`).
-    - `GET /v1/bi/clinic/dashboard` (`ADMIN_CLINICA`): **contrato objetivo candidato** pendiente para BI-04.
+    - `GET /v1/bi/clinic/dashboard` (`ADMIN_CLINICA`): implementado en BI-04 (activo cuando `BiApi:Enabled=true`).
 servers:
   - url: https://bi.internal.vital.local
     description: Servicio interno tras Gateway (contrato candidato)

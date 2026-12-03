@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Saas.Bi.Api.Composition;
 using Saas.Bi.Api.Configuration;
+using Saas.Bi.Api.Features.ClinicDashboard;
 using Saas.Bi.Api.Features.PlatformDashboard;
 using Saas.Bi.Api.Integrations;
 using Saas.Bi.Api.Security;
@@ -25,6 +26,7 @@ if (biApiOptions.Enabled)
     builder.Services.AddBiIntegrations(builder.Configuration);
     builder.Services.AddScoped<BiDashboardCoordinator>();
     builder.Services.AddScoped<PlatformDashboardService>();
+    builder.Services.AddScoped<ClinicDashboardService>();
 }
 
 var app = builder.Build();
@@ -36,6 +38,7 @@ if (biApiOptions.Enabled)
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapPlatformDashboardEndpoints();
+    app.MapClinicDashboardEndpoints();
 }
 
 // Technical probes report process availability only ("process-only").
