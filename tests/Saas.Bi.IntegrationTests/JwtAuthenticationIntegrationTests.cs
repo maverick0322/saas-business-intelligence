@@ -34,6 +34,8 @@ public sealed class JwtAuthenticationIntegrationTests : IAsyncLifetime
             builder.UseSetting("Jwt:PublicKeyPem", publicPem);
             builder.UseSetting("Providers:Identity:BaseUrl", "https://identity.internal");
             builder.UseSetting("Providers:Platform:BaseUrl", "https://platform.internal");
+            builder.UseSetting("Providers:Agenda:BaseUrl", "https://agenda.internal");
+            builder.UseSetting("Providers:Documents:BaseUrl", "https://documents.internal");
             builder.ConfigureServices(services =>
             {
                 services.AddSingleton<IStartupFilter, TestAuthProbeStartupFilter>();

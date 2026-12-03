@@ -1,4 +1,6 @@
 using Saas.Bi.Api.Configuration;
+using Saas.Bi.Api.Integrations.Agenda;
+using Saas.Bi.Api.Integrations.Documents;
 using Saas.Bi.Api.Integrations.Identity;
 using Saas.Bi.Api.Integrations.Platform;
 
@@ -22,23 +24,36 @@ internal static class BiIntegrationsServiceCollectionExtensions
         var platformUri = ProviderEndpointValidator.ValidateAndCreateUri(
             providersOptions.Platform,
             PlatformTenantsClient.ProviderName);
+        var agendaUri = ProviderEndpointValidator.ValidateAndCreateUri(
+            providersOptions.Agenda,
+            AgendaMetricsClient.ProviderName);
+        var documentsUri = ProviderEndpointValidator.ValidateAndCreateUri(
+            providersOptions.Documents,
+            DocumentsMetricsClient.ProviderName);
 
         services.AddOptions<ProvidersOptions>()
             .Bind(configuration.GetSection(ProvidersOptions.SectionName));
 
         // Single integral timeout budget is enforced per-operation in ProviderHttpHelper.
-        services.AddHttpClient<IIdentityAuthorizationClient, IdentityAuthorizationClient>(client =>
-        {
-            client.BaseAddress = identityUri;
-            client.Timeout = Timeout.InfiniteTimeSpan;
-        }).ConfigurePrimaryHttpMessageHandler(ProviderHttpHelper.CreateSecurePrimaryHandler);
-
-        services.AddHttpClient<IPlatformTenantsClient, PlatformTenantsClient>(client =>
-        {
-            client.BaseAddress = platformUri;
-            client.Timeout = Timeout.InfiniteTimeSpan;
-        }).ConfigurePrimaryHttpMessageHandler(ProviderHttpHelper.CreateSecurePrimaryHandler);
+        RegisterTypedClient<IIdentityAuthorizationClient, IdentityAuthorizationClient>(services, identityUri);
+        RegisterTypedClient<IIdentityMetricsClient, IdentityMetricsClient>(services, identityUri);
+        RegisterTypedClient<IPlatformTenantsClient, PlatformTenantsClient>(services, platformUri);
+        RegisterTypedClient<IAgendaMetricsClient, AgendaMetricsClient>(services, agendaUri);
+        RegisterTypedClient<IDocumentsMetricsClient, DocumentsMetricsClient>(services, documentsUri);
 
         return services;
+    }
+
+    private static void RegisterTypedClient<TClient, TImplementation>(
+        IServiceCollection services,
+        Uri baseAddress)
+        where TClient : class
+        where TImplementation : class, TClient
+    {
+        services.AddHttpClient<TClient, TImplementation>(client =>
+        {
+            client.BaseAddress = baseAddress;
+            client.Timeout = Timeout.InfiniteTimeSpan;
+        }).ConfigurePrimaryHttpMessageHandler(ProviderHttpHelper.CreateSecurePrimaryHandler);
     }
 }

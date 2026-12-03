@@ -76,7 +76,7 @@ No se inventan contratos definitivos para resolver estos pendientes; su acredita
 |---|---|---|
 | **BI-00** | Diseño, reglas semánticas, seguridad y conciliación de brechas | Cerrado (`BI00_DESIGN_APPROVED_WITH_CONDITIONS`) |
 | **BI-01** | Base técnica, solución `.NET 10`, probes `process-only`, pruebas, Docker, CI/CD y documentación | Cerrado (`BI01_COMPLETE_PASS`) |
-| **BI-02** | Seguridad JWT RS256, clientes HTTP tipados, composición y manejo de fallos con pruebas controladas | En ejecución (validación local) |
-| **BI-03** | Implementación de los cuatro KPI de SuperAdmin | Pendiente |
+| **BI-02** | Seguridad JWT RS256, clientes HTTP tipados, composición y manejo de fallos con pruebas controladas | Cerrado |
+| **BI-03** | Implementación de los cuatro KPI de SuperAdmin (`GET /v1/bi/platform/dashboard`) | En ejecución (validación local) |
 | **BI-04** | Implementación de los cuatro KPI de AdminClinica | Pendiente |
 | **BI-05** | Integración real con proveedores, auditoría, publicación GHCR y handoff a `saas-infra` | Pendiente |

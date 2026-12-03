@@ -7,6 +7,10 @@ public sealed class ProvidersOptions
     public ProviderEndpointOptions Identity { get; set; } = new();
 
     public ProviderEndpointOptions Platform { get; set; } = new();
+
+    public ProviderEndpointOptions Agenda { get; set; } = new();
+
+    public ProviderEndpointOptions Documents { get; set; } = new();
 }
 
 public sealed class ProviderEndpointOptions

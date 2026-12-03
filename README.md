@@ -24,7 +24,7 @@ El servicio implementará posteriormente exactamente ocho KPI administrativos:
 | AdminClinica (`GET /v1/bi/clinic/dashboard`) | Cobros registrados | Billing |
 | AdminClinica (`GET /v1/bi/clinic/dashboard`) | Estado de cortes | Billing |
 
-> **Nota de estado actual (BI-02):** BI-01 se encuentra cerrado (`BI01_COMPLETE_PASS`). En BI-02 se incorporan la infraestructura de autenticación JWT RS256, verificación efectiva vía Identity (`/v1/auth/me`), transporte HTTP seguro con cliente de referencia de Platform (`/v1/bi/aggregates/tenants-by-state`), sobre uniforme KPI, validación de periodos GMT-6, coordinador de composición y especificación OpenAPI candidata (`docs/contracts/openapi/bi.v1.candidate.yaml`), manteniendo `BiApi:Enabled=false` por defecto y las sondas `/health/live` y `/health/ready` (`process-only`). Los endpoints funcionales de dashboard se implementarán en BI-03 y BI-04.
+> **Nota de estado actual (BI-03):** BI-00, BI-01 y BI-02 se encuentran cerrados. BI-03 implementa el endpoint `GET /v1/bi/platform/dashboard` (activo cuando `BiApi:Enabled=true`) con los cuatro KPI de SuperAdmin (`platform.tenants_by_operational_state`, `bi.plan_occupancy`, `agenda.platform_appointments_activity` y `documents.platform_consumption`), conciliación de cobertura y validación temporal estricta GMT-6 ([BI-03-PLATFORM-DASHBOARD](docs/architecture/BI-03-PLATFORM-DASHBOARD.md)). `BiApi:Enabled` permanece en `false` por defecto. CU-16 continúa incompleto hasta implementar el dashboard de AdminClinica (BI-04) y la integración consolidada (BI-05).
 
 ## Requisitos técnicos
 
@@ -70,5 +70,6 @@ docker rm -f saas-bi-local
 - [ADR-0001: Vertical Slice Architecture ligera](docs/adr/ADR-0001-vertical-slice-bi.md)
 - [Diseño consolidado BI-00](docs/architecture/BI-00-DESIGN.md)
 - [Seguridad y composición BI-02](docs/architecture/BI-02-SECURITY-COMPOSITION.md)
+- [Dashboard SuperAdmin BI-03](docs/architecture/BI-03-PLATFORM-DASHBOARD.md)
 - [OpenAPI v1 candidato](docs/contracts/openapi/bi.v1.candidate.yaml)
 - [Convenciones Git y CI/CD](docs/engineering/GIT-CI-CD.md)

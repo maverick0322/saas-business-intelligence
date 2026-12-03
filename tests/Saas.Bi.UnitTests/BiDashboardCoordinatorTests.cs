@@ -127,18 +127,18 @@ public sealed class BiDashboardCoordinatorTests
 
         var tasks = new List<KpiFetchTask>
         {
-            new("kpi.1", async (_, _) =>
+            new("kpi.1", async (_, ct) =>
             {
                 lock (events) { events.Add("provider-1"); }
                 task1Entered.TrySetResult();
-                await task2Entered.Task;
+                await task2Entered.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
                 return KpiTaskResult.Available(1);
             }),
-            new("kpi.2", async (_, _) =>
+            new("kpi.2", async (_, ct) =>
             {
                 lock (events) { events.Add("provider-2"); }
                 task2Entered.TrySetResult();
-                await task1Entered.Task;
+                await task1Entered.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
                 return KpiTaskResult.Available(2);
             }),
             new("kpi.3", (_, _) => Task.FromResult(KpiTaskResult.Available(3))),
@@ -172,10 +172,10 @@ public sealed class BiDashboardCoordinatorTests
         var call1 = coordinator.CoordinateAsync(
             actor1,
             "token-tenant-1",
-            [new KpiFetchTask("kpi.1", async (token, _) =>
+            [new KpiFetchTask("kpi.1", async (token, ct) =>
             {
                 tenant1Barrier.TrySetResult();
-                await tenant2Barrier.Task;
+                await tenant2Barrier.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
                 return KpiTaskResult.Available(token);
             })],
             TestContext.Current.CancellationToken);
@@ -183,10 +183,10 @@ public sealed class BiDashboardCoordinatorTests
         var call2 = coordinator.CoordinateAsync(
             actor2,
             "token-tenant-2",
-            [new KpiFetchTask("kpi.1", async (token, _) =>
+            [new KpiFetchTask("kpi.1", async (token, ct) =>
             {
                 tenant2Barrier.TrySetResult();
-                await tenant1Barrier.Task;
+                await tenant1Barrier.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
                 return KpiTaskResult.Available(token);
             })],
             TestContext.Current.CancellationToken);

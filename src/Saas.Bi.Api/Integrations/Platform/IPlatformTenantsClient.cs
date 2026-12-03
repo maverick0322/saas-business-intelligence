@@ -29,4 +29,8 @@ public interface IPlatformTenantsClient
     Task<ProviderFetchResult<PlatformTenantsByStateEnvelopeDto>> GetTenantsByOperationalStateAsync(
         string bearerToken,
         CancellationToken cancellationToken);
+
+    Task<ProviderFetchResult<PlatformContractedCapacityEnvelopeDto>> GetContractedCapacityAsync(
+        string bearerToken,
+        CancellationToken cancellationToken);
 }
