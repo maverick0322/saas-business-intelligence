@@ -126,8 +126,8 @@ Workflow `.github/workflows/ci.yml`:
 
 Roadmap aprobado:
 - **BI-00:** diseño y conciliación, cerrado (`BI00_DESIGN_APPROVED_WITH_CONDITIONS`).
-- **BI-01:** base técnica, Docker, health checks, CI/CD, documentación inicial y pruebas técnicas.
-- **BI-02:** seguridad y composición.
+- **BI-01:** base técnica, Docker, health checks, CI/CD, documentación inicial y pruebas técnicas, cerrado (`BI01_COMPLETE_PASS`).
+- **BI-02:** seguridad JWT RS256, verificación efectiva vía `/v1/auth/me`, infraestructura HTTP, sobre uniforme, periodos GMT-6 y coordinador de composición (`docs/architecture/BI-02-SECURITY-COMPOSITION.md`).
 - **BI-03:** dashboard SuperAdmin.
 - **BI-04:** dashboard AdminClinica.
 - **BI-05:** integración real, auditoría, promoción/publicación cuando se autorice y handoff a infraestructura.
