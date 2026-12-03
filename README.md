@@ -24,7 +24,7 @@ El servicio implementará posteriormente exactamente ocho KPI administrativos:
 | AdminClinica (`GET /v1/bi/clinic/dashboard`) | Cobros registrados | Billing |
 | AdminClinica (`GET /v1/bi/clinic/dashboard`) | Estado de cortes | Billing |
 
-> **Nota de estado actual (BI-01):** En este incremento únicamente se encuentra implementada la base técnica (`Saas.Bi.sln`, host mínimo, sondas técnicas `/health/live` y `/health/ready` con alcance `process-only`, pruebas de integración, `Dockerfile` y `.github/workflows/ci.yml`). Los endpoints funcionales de dashboard, seguridad JWT y clientes HTTP de proveedores pertenecen a incrementos posteriores.
+> **Nota de estado actual (BI-02):** BI-01 se encuentra cerrado (`BI01_COMPLETE_PASS`). En BI-02 se incorporan la infraestructura de autenticación JWT RS256, verificación efectiva vía Identity (`/v1/auth/me`), transporte HTTP seguro con cliente de referencia de Platform (`/v1/bi/aggregates/tenants-by-state`), sobre uniforme KPI, validación de periodos GMT-6, coordinador de composición y especificación OpenAPI candidata (`docs/contracts/openapi/bi.v1.candidate.yaml`), manteniendo `BiApi:Enabled=false` por defecto y las sondas `/health/live` y `/health/ready` (`process-only`). Los endpoints funcionales de dashboard se implementarán en BI-03 y BI-04.
 
 ## Requisitos técnicos
 
@@ -69,4 +69,6 @@ docker rm -f saas-bi-local
 
 - [ADR-0001: Vertical Slice Architecture ligera](docs/adr/ADR-0001-vertical-slice-bi.md)
 - [Diseño consolidado BI-00](docs/architecture/BI-00-DESIGN.md)
+- [Seguridad y composición BI-02](docs/architecture/BI-02-SECURITY-COMPOSITION.md)
+- [OpenAPI v1 candidato](docs/contracts/openapi/bi.v1.candidate.yaml)
 - [Convenciones Git y CI/CD](docs/engineering/GIT-CI-CD.md)
