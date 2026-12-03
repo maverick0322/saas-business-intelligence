@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Saas.Bi.Api.Composition;
@@ -14,7 +13,9 @@ internal sealed class PlatformTenantsClient(
 {
     public const string ProviderName = "Platform";
     public const string TenantsByStateRelativePath = "/v1/bi/aggregates/tenants-by-state";
+    public const string ContractedCapacityRelativePath = "/v1/bi/aggregates/contracted-capacity";
     public const string ExpectedKpiKey = "platform.tenants_by_operational_state";
+    public const string ExpectedContractedCapacityKpiKey = "platform.contracted_capacity";
 
     private readonly HttpClient _httpClient = httpClient;
     private readonly int _maxResponseBytes = options.Value.Platform.MaxResponseBytes;
@@ -37,18 +38,42 @@ internal sealed class PlatformTenantsClient(
             _logger,
             cancellationToken);
 
-        return httpResult.Kind switch
-        {
-            ProviderHttpOutcomeKind.Success => ParseAndValidate(httpResult.BodyBytes!),
-            ProviderHttpOutcomeKind.Unauthorized or ProviderHttpOutcomeKind.Forbidden =>
-                ProviderFetchResult<PlatformTenantsByStateEnvelopeDto>.SecurityRejected(BiErrorCodes.ProviderSecurityRejected),
-            _ => ProviderFetchResult<PlatformTenantsByStateEnvelopeDto>.Unavailable(BiErrorCodes.PlatformUnavailable)
-        };
+        return MapHttpResult(httpResult, ParseTenantsByState);
     }
 
-    private ProviderFetchResult<PlatformTenantsByStateEnvelopeDto> ParseAndValidate(byte[] bodyBytes)
+    public async Task<ProviderFetchResult<PlatformContractedCapacityEnvelopeDto>> GetContractedCapacityAsync(
+        string bearerToken,
+        CancellationToken cancellationToken)
     {
-        if (!TryParseEnvelope(bodyBytes, out var envelope))
+        ArgumentException.ThrowIfNullOrWhiteSpace(bearerToken);
+
+        var httpResult = await ProviderHttpHelper.SendGetWithBearerAsync(
+            _httpClient,
+            ProviderName,
+            ContractedCapacityRelativePath,
+            bearerToken,
+            _maxResponseBytes,
+            _timeout,
+            _logger,
+            cancellationToken);
+
+        return MapHttpResult(httpResult, ParseContractedCapacity);
+    }
+
+    private static ProviderFetchResult<T> MapHttpResult<T>(
+        ProviderHttpResult httpResult,
+        Func<byte[], ProviderFetchResult<T>> parser) =>
+        httpResult.Kind switch
+        {
+            ProviderHttpOutcomeKind.Success => parser(httpResult.BodyBytes!),
+            ProviderHttpOutcomeKind.Unauthorized or ProviderHttpOutcomeKind.Forbidden =>
+                ProviderFetchResult<T>.SecurityRejected(BiErrorCodes.ProviderSecurityRejected),
+            _ => ProviderFetchResult<T>.Unavailable(BiErrorCodes.PlatformUnavailable)
+        };
+
+    private ProviderFetchResult<PlatformTenantsByStateEnvelopeDto> ParseTenantsByState(byte[] bodyBytes)
+    {
+        if (!TryParseTenantsByStateEnvelope(bodyBytes, out var envelope))
         {
             _logger.LogWarning("Platform tenants-by-state response violated expected BI contract.");
             return ProviderFetchResult<PlatformTenantsByStateEnvelopeDto>.Unavailable(BiErrorCodes.PlatformIncompatiblePayload);
@@ -57,25 +82,27 @@ internal sealed class PlatformTenantsClient(
         return ProviderFetchResult<PlatformTenantsByStateEnvelopeDto>.Success(envelope!);
     }
 
-    private static bool TryParseEnvelope(byte[] bodyBytes, out PlatformTenantsByStateEnvelopeDto? envelope)
+    private ProviderFetchResult<PlatformContractedCapacityEnvelopeDto> ParseContractedCapacity(byte[] bodyBytes)
+    {
+        if (!TryParseContractedCapacityEnvelope(bodyBytes, out var envelope))
+        {
+            _logger.LogWarning("Platform contracted-capacity response violated expected BI contract.");
+            return ProviderFetchResult<PlatformContractedCapacityEnvelopeDto>.Unavailable(BiErrorCodes.PlatformIncompatiblePayload);
+        }
+
+        return ProviderFetchResult<PlatformContractedCapacityEnvelopeDto>.Success(envelope!);
+    }
+
+    private static bool TryParseTenantsByStateEnvelope(
+        byte[] bodyBytes,
+        out PlatformTenantsByStateEnvelopeDto? envelope)
     {
         envelope = null;
-
         try
         {
             using var doc = JsonDocument.Parse(bodyBytes);
             var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !HasUniquePropertyNames(root))
-            {
-                return false;
-            }
-
-            if (!TryReadRequiredString(root, "kpiKey", out var kpiKey)
-                || !string.Equals(kpiKey, ExpectedKpiKey, StringComparison.Ordinal)
-                || !TryReadRequiredString(root, "status", out var status)
-                || !KpiStatus.IsValid(status)
-                || !TryReadValidEvaluatedAt(root, out var evaluatedAt)
-                || !root.TryGetProperty("data", out var dataElement))
+            if (!TryReadEnvelopeHeader(root, ExpectedKpiKey, out var status, out var evaluatedAt, out var dataElement))
             {
                 return false;
             }
@@ -87,16 +114,16 @@ internal sealed class PlatformTenantsClient(
                     return false;
                 }
 
-                envelope = new PlatformTenantsByStateEnvelopeDto(kpiKey, status, null, evaluatedAt);
+                envelope = new PlatformTenantsByStateEnvelopeDto(ExpectedKpiKey, status, null, evaluatedAt);
                 return true;
             }
 
-            if (!TryParseAvailableData(dataElement, out var data))
+            if (!TryParseTenantsByStateData(dataElement, out var data))
             {
                 return false;
             }
 
-            envelope = new PlatformTenantsByStateEnvelopeDto(kpiKey, status, data, evaluatedAt);
+            envelope = new PlatformTenantsByStateEnvelopeDto(ExpectedKpiKey, status, data, evaluatedAt);
             return true;
         }
         catch (JsonException)
@@ -105,24 +132,43 @@ internal sealed class PlatformTenantsClient(
         }
     }
 
-    private static bool TryParseAvailableData(
+    private static bool TryParseTenantsByStateData(
         JsonElement dataElement,
         out PlatformTenantsByOperationalStateDataDto? data)
     {
         data = null;
-        if (dataElement.ValueKind != JsonValueKind.Object || !HasUniquePropertyNames(dataElement))
-        {
-            return false;
-        }
-
-        if (!TryReadNonNegativeInt64(dataElement, "totalTenants", out var totalTenants)
+        if (!ProviderJsonHelper.HasUniquePropertyNames(dataElement)
+            || !ProviderJsonHelper.TryReadNonNegativeInt64(dataElement, "totalTenants", out var totalTenants)
             || !dataElement.TryGetProperty("byOperationalState", out var byStateElement)
             || byStateElement.ValueKind != JsonValueKind.Array)
         {
             return false;
         }
 
-        if (!TryParseStateItems(byStateElement, totalTenants, out var items))
+        var items = new List<PlatformOperationalStateCountDto>();
+        var seenStates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long sum = 0;
+
+        foreach (var itemElement in byStateElement.EnumerateArray())
+        {
+            if (!ProviderJsonHelper.HasUniquePropertyNames(itemElement)
+                || !ProviderJsonHelper.TryReadRequiredString(itemElement, "operationalState", out var state)
+                || !PlatformOperationalStates.IsValid(state)
+                || !seenStates.Add(state)
+                || !ProviderJsonHelper.TryReadNonNegativeInt64(itemElement, "count", out var count))
+            {
+                return false;
+            }
+
+            if (!TryAddChecked(ref sum, count))
+            {
+                return false;
+            }
+
+            items.Add(new PlatformOperationalStateCountDto(state, count));
+        }
+
+        if (sum != totalTenants)
         {
             return false;
         }
@@ -131,98 +177,264 @@ internal sealed class PlatformTenantsClient(
         return true;
     }
 
-    private static bool TryParseStateItems(
-        JsonElement byStateElement,
-        long totalTenants,
-        out List<PlatformOperationalStateCountDto> items)
+    private static bool TryParseContractedCapacityEnvelope(
+        byte[] bodyBytes,
+        out PlatformContractedCapacityEnvelopeDto? envelope)
     {
-        items = [];
-        var seenStates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        long sum = 0;
-
-        foreach (var itemElement in byStateElement.EnumerateArray())
+        envelope = null;
+        try
         {
-            if (itemElement.ValueKind != JsonValueKind.Object
-                || !HasUniquePropertyNames(itemElement)
-                || !TryReadRequiredString(itemElement, "operationalState", out var state)
-                || !PlatformOperationalStates.IsValid(state)
-                || !seenStates.Add(state)
-                || !TryReadNonNegativeInt64(itemElement, "count", out var count))
+            using var doc = JsonDocument.Parse(bodyBytes);
+            var root = doc.RootElement;
+            if (!TryReadEnvelopeHeader(root, ExpectedContractedCapacityKpiKey, out var status, out var evaluatedAt, out var dataElement))
             {
                 return false;
             }
 
-            try
+            if (!string.Equals(status, KpiStatus.Available, StringComparison.Ordinal))
             {
-                checked
+                if (dataElement.ValueKind != JsonValueKind.Null)
                 {
-                    sum += count;
+                    return false;
                 }
+
+                envelope = new PlatformContractedCapacityEnvelopeDto(ExpectedContractedCapacityKpiKey, status, null, evaluatedAt);
+                return true;
             }
-            catch (OverflowException)
+
+            if (!TryParseContractedCapacityData(dataElement, out var data))
             {
                 return false;
             }
 
-            items.Add(new PlatformOperationalStateCountDto(state, count));
+            envelope = new PlatformContractedCapacityEnvelopeDto(ExpectedContractedCapacityKpiKey, status, data, evaluatedAt);
+            return true;
         }
-
-        return sum == totalTenants;
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
-    private static bool HasUniquePropertyNames(JsonElement element)
+    private static bool TryParseContractedCapacityData(
+        JsonElement dataElement,
+        out PlatformContractedCapacityDataDto? data)
     {
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var property in element.EnumerateObject())
+        data = null;
+        if (!ProviderJsonHelper.HasUniquePropertyNames(dataElement)
+            || !ProviderJsonHelper.TryReadNonNegativeInt64(dataElement, "totalTenants", out var totalTenants)
+            || !ProviderJsonHelper.TryReadNonNegativeInt64(dataElement, "tenantsWithPlan", out var tenantsWithPlan)
+            || !ProviderJsonHelper.TryReadNonNegativeInt64(dataElement, "tenantsWithoutPlan", out var tenantsWithoutPlan)
+            || !ProviderJsonHelper.TryReadNonNegativeInt64(dataElement, "tenantsWithApplicableQuota", out var withQuota)
+            || !ProviderJsonHelper.TryReadNonNegativeInt64(dataElement, "tenantsWithoutApplicableQuota", out var withoutQuota)
+            || !ProviderJsonHelper.TryReadNonNegativeInt64(dataElement, "totalEffectiveMaxActiveAccounts", out var totalQuota)
+            || !dataElement.TryGetProperty("byPlan", out var byPlanEl)
+            || byPlanEl.ValueKind != JsonValueKind.Array
+            || !dataElement.TryGetProperty("tenants", out var tenantsEl)
+            || tenantsEl.ValueKind != JsonValueKind.Array)
         {
-            if (!seen.Add(property.Name))
+            return false;
+        }
+
+        if (!TryParsePlanItems(byPlanEl, out var plans)
+            || !TryParseTenantCapacityItems(tenantsEl, out var tenants))
+        {
+            return false;
+        }
+
+        if (tenants.Count != totalTenants
+            || !TrySumEquals(tenantsWithPlan, tenantsWithoutPlan, totalTenants)
+            || !TrySumEquals(withQuota, withoutQuota, totalTenants))
+        {
+            return false;
+        }
+
+        data = new PlatformContractedCapacityDataDto(
+            totalTenants,
+            tenantsWithPlan,
+            tenantsWithoutPlan,
+            withQuota,
+            withoutQuota,
+            totalQuota,
+            plans,
+            tenants);
+        return true;
+    }
+
+    private static bool TryParsePlanItems(JsonElement byPlanEl, out List<PlanContractedCapacityDto> plans)
+    {
+        plans = [];
+        var seenPlans = new HashSet<Guid>();
+
+        foreach (var item in byPlanEl.EnumerateArray())
+        {
+            if (!ProviderJsonHelper.HasUniquePropertyNames(item)
+                || !ProviderJsonHelper.TryReadRequiredGuid(item, "planId", out var planId)
+                || !seenPlans.Add(planId)
+                || !ProviderJsonHelper.TryReadRequiredString(item, "planCode", out var planCode)
+                || !ProviderJsonHelper.TryReadRequiredString(item, "planName", out var planName)
+                || !ProviderJsonHelper.TryReadNonNegativeInt64(item, "planMaxActiveAccounts", out var planMaxLong)
+                || planMaxLong > int.MaxValue
+                || !ProviderJsonHelper.TryReadNonNegativeInt64(item, "tenantCount", out var tenantCount)
+                || !ProviderJsonHelper.TryReadNonNegativeInt64(item, "totalEffectiveMaxActiveAccounts", out var totalQuota))
             {
                 return false;
             }
+
+            plans.Add(new PlanContractedCapacityDto(
+                planId,
+                planCode,
+                planName,
+                (int)planMaxLong,
+                tenantCount,
+                totalQuota));
         }
 
         return true;
     }
 
-    private static bool TryReadRequiredString(JsonElement element, string name, out string value)
+    private static bool TryParseTenantCapacityItems(
+        JsonElement tenantsEl,
+        out List<TenantContractedCapacityDto> tenants)
     {
-        value = string.Empty;
-        if (!element.TryGetProperty(name, out var prop) || prop.ValueKind != JsonValueKind.String)
+        tenants = [];
+        var seenTenants = new HashSet<Guid>();
+
+        foreach (var item in tenantsEl.EnumerateArray())
         {
-            return false;
+            if (!TryParseSingleTenantCapacity(item, out var tenant) || !seenTenants.Add(tenant!.TenantId))
+            {
+                return false;
+            }
+
+            tenants.Add(tenant);
         }
 
-        var candidate = prop.GetString();
-        if (string.IsNullOrWhiteSpace(candidate))
-        {
-            return false;
-        }
-
-        value = candidate;
         return true;
     }
 
-    private static bool TryReadValidEvaluatedAt(JsonElement element, out string evaluatedAt)
+    private static bool TryParseSingleTenantCapacity(
+        JsonElement item,
+        out TenantContractedCapacityDto? tenant)
     {
-        if (!TryReadRequiredString(element, "evaluatedAt", out evaluatedAt))
+        tenant = null;
+        if (!ProviderJsonHelper.HasUniquePropertyNames(item)
+            || !ProviderJsonHelper.TryReadRequiredGuid(item, "tenantId", out var tenantId)
+            || !ProviderJsonHelper.TryReadRequiredString(item, "publicId", out var publicId)
+            || !ProviderJsonHelper.TryReadRequiredString(item, "name", out var name)
+            || !ProviderJsonHelper.TryReadRequiredString(item, "operationalState", out var opState)
+            || !PlatformOperationalStates.IsValid(opState)
+            || !ProviderJsonHelper.TryReadRequiredBool(item, "hasPlan", out var hasPlan)
+            || !ProviderJsonHelper.TryReadNullableGuid(item, "planId", out var planId)
+            || !ProviderJsonHelper.TryReadNullableString(item, "planCode", out var planCode)
+            || !ProviderJsonHelper.TryReadNullableString(item, "planName", out var planName)
+            || !ProviderJsonHelper.TryReadNullableInt32(item, "planMaxActiveAccounts", out var planMax)
+            || !ProviderJsonHelper.TryReadRequiredBool(item, "hasApplicableQuota", out var hasQuota)
+            || !ProviderJsonHelper.TryReadNullableInt32(item, "effectiveMaxActiveAccounts", out var effectiveQuota)
+            || !ProviderJsonHelper.TryReadNullableDateOnly(item, "validFrom", out var validFrom)
+            || !ProviderJsonHelper.TryReadNullableDateOnly(item, "validUntil", out var validUntil)
+            || !ProviderJsonHelper.TryReadRequiredString(item, "commercialValidityStatus", out var validityStatus)
+            || !PlatformCommercialValidityStatuses.IsValid(validityStatus)
+            || !ProviderJsonHelper.TryReadRequiredBool(item, "mayAuthenticate", out var mayAuth))
         {
             return false;
         }
 
-        return DateTimeOffset.TryParse(
-                   evaluatedAt,
-                   CultureInfo.InvariantCulture,
-                   DateTimeStyles.RoundtripKind,
-                   out var parsed)
-               && parsed.Offset == Gmt6Clock.FixedOffset;
+        if (!AreTenantInvariantsValid(hasPlan, planId, planCode, planName, hasQuota, effectiveQuota))
+        {
+            return false;
+        }
+
+        tenant = new TenantContractedCapacityDto(
+            tenantId,
+            publicId,
+            name,
+            opState,
+            hasPlan,
+            planId,
+            planCode,
+            planName,
+            planMax,
+            hasQuota,
+            effectiveQuota,
+            validFrom,
+            validUntil,
+            validityStatus,
+            mayAuth);
+        return true;
     }
 
-    private static bool TryReadNonNegativeInt64(JsonElement element, string name, out long value)
+    private static bool AreTenantInvariantsValid(
+        bool hasPlan,
+        Guid? planId,
+        string? planCode,
+        string? planName,
+        bool hasQuota,
+        int? effectiveQuota)
     {
-        value = 0;
-        return element.TryGetProperty(name, out var prop)
-            && prop.ValueKind == JsonValueKind.Number
-            && prop.TryGetInt64(out value)
-            && value >= 0;
+        if (hasPlan && (!planId.HasValue || planCode is null || planName is null))
+        {
+            return false;
+        }
+
+        if (!hasPlan && planId.HasValue)
+        {
+            return false;
+        }
+
+        if (hasQuota && (!effectiveQuota.HasValue || effectiveQuota.Value < 0))
+        {
+            return false;
+        }
+
+        return hasQuota || !effectiveQuota.HasValue;
+    }
+
+    private static bool TryReadEnvelopeHeader(
+        JsonElement root,
+        string expectedKpiKey,
+        out string status,
+        out string evaluatedAt,
+        out JsonElement dataElement)
+    {
+        status = string.Empty;
+        evaluatedAt = string.Empty;
+        dataElement = default;
+
+        return ProviderJsonHelper.HasUniquePropertyNames(root)
+            && ProviderJsonHelper.TryReadRequiredString(root, "kpiKey", out var kpiKey)
+            && string.Equals(kpiKey, expectedKpiKey, StringComparison.Ordinal)
+            && ProviderJsonHelper.TryReadRequiredString(root, "status", out status)
+            && KpiStatus.IsValid(status)
+            && ProviderJsonHelper.TryReadStrictGmt6Timestamp(root, "evaluatedAt", out evaluatedAt)
+            && root.TryGetProperty("data", out dataElement);
+    }
+
+    private static bool TryAddChecked(ref long sum, long value)
+    {
+        try
+        {
+            checked
+            {
+                sum += value;
+            }
+            return true;
+        }
+        catch (OverflowException)
+        {
+            return false;
+        }
+    }
+
+    private static bool TrySumEquals(long a, long b, long expected)
+    {
+        try
+        {
+            return checked(a + b) == expected;
+        }
+        catch (OverflowException)
+        {
+            return false;
+        }
     }
 }

@@ -29,7 +29,9 @@ public sealed class BiApiModeTests
         {
             ["BiApi:Enabled"] = "true",
             ["Providers:Identity:BaseUrl"] = "https://identity.internal",
-            ["Providers:Platform:BaseUrl"] = "https://platform.internal"
+            ["Providers:Platform:BaseUrl"] = "https://platform.internal",
+            ["Providers:Agenda:BaseUrl"] = "https://agenda.internal",
+            ["Providers:Documents:BaseUrl"] = "https://documents.internal"
         });
 
         Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
@@ -44,7 +46,9 @@ public sealed class BiApiModeTests
             ["BiApi:Enabled"] = "true",
             ["Jwt:PublicKeyPem"] = rsa.ExportSubjectPublicKeyInfoPem(),
             ["Providers:Identity:BaseUrl"] = "http://identity.internal",
-            ["Providers:Platform:BaseUrl"] = "https://platform.internal"
+            ["Providers:Platform:BaseUrl"] = "https://platform.internal",
+            ["Providers:Agenda:BaseUrl"] = "https://agenda.internal",
+            ["Providers:Documents:BaseUrl"] = "https://documents.internal"
         });
 
         Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
@@ -59,7 +63,9 @@ public sealed class BiApiModeTests
             ["BiApi:Enabled"] = "true",
             ["Jwt:PublicKeyPem"] = rsa.ExportSubjectPublicKeyInfoPem(),
             ["Providers:Identity:BaseUrl"] = "https://identity.internal",
-            ["Providers:Platform:BaseUrl"] = "https://platform.internal"
+            ["Providers:Platform:BaseUrl"] = "https://platform.internal",
+            ["Providers:Agenda:BaseUrl"] = "https://agenda.internal",
+            ["Providers:Documents:BaseUrl"] = "https://documents.internal"
         });
         using var client = factory.CreateClient();
 
