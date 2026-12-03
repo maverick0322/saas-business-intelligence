@@ -67,7 +67,7 @@ No se inventan contratos definitivos para resolver estos pendientes; su acredita
 - **Agenda:** desglose global de citas por tenant y cobertura en `/v1/metrics/platform/activity`.
 - **Documents:** desglose documental por clínica y unidad explícita en `/v1/metrics/platform/consumption`.
 - **Billing:** desglose de cobros por especialista y monto de cortes `PREPARADO` en `/v1/metrics/clinic/payments` y `/v1/metrics/clinic/cuts`.
-- **Clinical:** agregado acreditado de atenciones finalizadas.
+- **Clinical:** ya dispone de `GET /v1/metrics/clinic/encounters` (`COMPLETED_ENCOUNTERS`), pero `ClinicEncountersKpiData` contiene únicamente el total `CompletedEncounters`; el desglose por especialista permanece pendiente.
 - **Transversal:** cobertura explícita de universos de tenants, verificación de autorización/vigencia efectiva (`GET /v1/auth/me` o equivalente) y fuente autoritativa de aplicabilidad de Billing.
 
 ## 6. Roadmap aprobado
@@ -75,8 +75,8 @@ No se inventan contratos definitivos para resolver estos pendientes; su acredita
 | Incremento | Alcance | Estado |
 |---|---|---|
 | **BI-00** | Diseño, reglas semánticas, seguridad y conciliación de brechas | Cerrado (`BI00_DESIGN_APPROVED_WITH_CONDITIONS`) |
-| **BI-01** | Base técnica, solución `.NET 10`, probes `process-only`, pruebas, Docker, CI/CD y documentación | En ejecución (validación local) |
-| **BI-02** | Seguridad JWT RS256, clientes HTTP tipados, composición y manejo de fallos con pruebas controladas | Pendiente |
-| **BI-03** | Implementación de los cuatro KPI de SuperAdmin | Pendiente |
-| **BI-04** | Implementación de los cuatro KPI de AdminClinica | Pendiente |
+| **BI-01** | Base técnica, solución `.NET 10`, probes `process-only`, pruebas, Docker, CI/CD y documentación | Cerrado (`BI01_COMPLETE_PASS`) |
+| **BI-02** | Seguridad JWT RS256, clientes HTTP tipados, composición y manejo de fallos con pruebas controladas | Cerrado |
+| **BI-03** | Implementación de los cuatro KPI de SuperAdmin (`GET /v1/bi/platform/dashboard`) | Cerrado |
+| **BI-04** | Implementación de los cuatro KPI de AdminClinica (`GET /v1/bi/clinic/dashboard`) y `BI-D07-BILLING` | En ejecución (validación local) |
 | **BI-05** | Integración real con proveedores, auditoría, publicación GHCR y handoff a `saas-infra` | Pendiente |

@@ -1,0 +1,201 @@
+openapi: 3.1.0
+info:
+  title: SaaS Vital — Business Intelligence API (Candidato v1)
+  version: 1.0.0-candidate
+  description: |
+    Especificación OpenAPI v1 **candidata** para los dashboards administrativos de CU-16 en `saas-business-intelligence`.
+
+    **Estado de implementación (BI-04):**
+    - Sondas técnicas `GET /health/live` y `GET /health/ready` (`AllowAnonymous`, `scope: "process-only"`): implementadas.
+    - `GET /v1/bi/platform/dashboard` (`SUPER_ADMIN`): implementado en BI-03 (activo cuando `BiApi:Enabled=true`).
+    - `GET /v1/bi/clinic/dashboard` (`ADMIN_CLINICA`): implementado en BI-04 (activo cuando `BiApi:Enabled=true`).
+servers:
+  - url: https://bi.internal.vital.local
+    description: Servicio interno tras Gateway (contrato candidato)
+security:
+  - bearerAuth: []
+tags:
+  - name: Dashboards
+    description: Operaciones candidatas de composición REST de CU-16 (pendientes de implementación funcional en BI-03/BI-04)
+paths:
+  /v1/bi/platform/dashboard:
+    get:
+      tags:
+        - Dashboards
+      summary: Dashboard global de plataforma (SUPER_ADMIN) — Contrato candidato
+      description: |
+        Compone los cuatro KPI globales de SuperAdmin:
+        1. Clínicas por estado operativo (`platform.tenants_by_operational_state`)
+        2. Ocupación de planes (`bi.plan_occupancy`)
+        3. Actividad de citas (`agenda.platform_appointments_activity`)
+        4. Consumo documental (`documents.platform_consumption`)
+
+        Los parámetros temporales aplican exclusivamente a los KPI históricos/de actividad; los KPI de estado actual y ocupación no representan series históricas.
+      operationId: getPlatformDashboard
+      parameters:
+        - $ref: '#/components/parameters/FromDateGmt6'
+        - $ref: '#/components/parameters/ToDateGmt6'
+      responses:
+        '200':
+          description: Panel compuesto con sobre uniforme para cada uno de los cuatro KPI.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BiDashboardResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /v1/bi/clinic/dashboard:
+    get:
+      tags:
+        - Dashboards
+      summary: Dashboard operativo de clínica (ADMIN_CLINICA) — Contrato candidato
+      description: |
+        Compone los cuatro KPI del tenant autenticado para AdminClinica:
+        1. Actividad de agenda (`agenda.clinic_activity`)
+        2. Consultas realizadas / atenciones finalizadas (`clinical.completed_encounters`)
+        3. Cobros registrados (`billing.clinic_payments`)
+        4. Estado de cortes (`billing.clinic_cuts`)
+      operationId: getClinicDashboard
+      parameters:
+        - $ref: '#/components/parameters/FromDateGmt6'
+        - $ref: '#/components/parameters/ToDateGmt6'
+      responses:
+        '200':
+          description: Panel compuesto con sobre uniforme para cada uno de los cuatro KPI de la clínica autenticada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BiDashboardResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT RS256 emitido exclusivamente por `saas-identity` (`iss=saas-identity`, `aud=vital-saas`).
+  parameters:
+    FromDateGmt6:
+      name: fromDateGmt6
+      in: query
+      required: false
+      description: Fecha inicial inclusiva en GMT-6 (`YYYY-MM-DD`). Debe enviarse junto con `toDateGmt6`.
+      schema:
+        type: string
+        format: date
+        pattern: '^\d{4}-\d{2}-\d{2}$'
+    ToDateGmt6:
+      name: toDateGmt6
+      in: query
+      required: false
+      description: Fecha final inclusiva en GMT-6 (`YYYY-MM-DD`, `>= fromDateGmt6`). Debe enviarse junto con `fromDateGmt6`.
+      schema:
+        type: string
+        format: date
+        pattern: '^\d{4}-\d{2}-\d{2}$'
+  schemas:
+    KpiStatus:
+      type: string
+      enum:
+        - AVAILABLE
+        - UNAVAILABLE
+        - NOT_APPLICABLE
+    KpiEnvelope:
+      type: object
+      required:
+        - kpiKey
+        - status
+        - data
+        - evaluatedAt
+      properties:
+        kpiKey:
+          type: string
+        status:
+          $ref: '#/components/schemas/KpiStatus'
+        data:
+          type:
+            - object
+            - 'null'
+          description: Carga útil del KPI cuando `status == AVAILABLE`; obligatorio `null` en `UNAVAILABLE` y `NOT_APPLICABLE`.
+          additionalProperties: true
+        evaluatedAt:
+          type: string
+          format: date-time
+          description: Instante de evaluación en GMT-6 fijo (ISO 8601 con offset `-06:00`).
+    BiDashboardResponse:
+      type: object
+      required:
+        - evaluatedAtGmt6
+        - indicators
+      properties:
+        evaluatedAtGmt6:
+          type: string
+          format: date-time
+        period:
+          type:
+            - object
+            - 'null'
+          properties:
+            fromDateGmt6:
+              type: string
+              format: date
+            toDateGmt6:
+              type: string
+              format: date
+        indicators:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/KpiEnvelope'
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+  responses:
+    BadRequest:
+      description: Parámetros de periodo inválidos (`BI_INVALID_PERIOD`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Unauthorized:
+      description: Token ausente, firma/claims inválidos o sesión rechazada por Identity (401).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Forbidden:
+      description: Rol no autorizado, ámbito incompatible, cuenta desactivada o rechazo de seguridad en proveedor (403).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    ServiceUnavailable:
+      description: Identity indisponible para verificar autorización efectiva (503).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
