@@ -1,5 +1,7 @@
 using Saas.Bi.Api.Configuration;
 using Saas.Bi.Api.Integrations.Agenda;
+using Saas.Bi.Api.Integrations.Billing;
+using Saas.Bi.Api.Integrations.Clinical;
 using Saas.Bi.Api.Integrations.Documents;
 using Saas.Bi.Api.Integrations.Identity;
 using Saas.Bi.Api.Integrations.Platform;
@@ -30,6 +32,12 @@ internal static class BiIntegrationsServiceCollectionExtensions
         var documentsUri = ProviderEndpointValidator.ValidateAndCreateUri(
             providersOptions.Documents,
             DocumentsMetricsClient.ProviderName);
+        var clinicalUri = ProviderEndpointValidator.ValidateAndCreateUri(
+            providersOptions.Clinical,
+            ClinicalMetricsClient.ProviderName);
+        var billingUri = ProviderEndpointValidator.ValidateAndCreateUri(
+            providersOptions.Billing,
+            BillingMetricsClient.ProviderName);
 
         services.AddOptions<ProvidersOptions>()
             .Bind(configuration.GetSection(ProvidersOptions.SectionName));
@@ -40,6 +48,8 @@ internal static class BiIntegrationsServiceCollectionExtensions
         RegisterTypedClient<IPlatformTenantsClient, PlatformTenantsClient>(services, platformUri);
         RegisterTypedClient<IAgendaMetricsClient, AgendaMetricsClient>(services, agendaUri);
         RegisterTypedClient<IDocumentsMetricsClient, DocumentsMetricsClient>(services, documentsUri);
+        RegisterTypedClient<IClinicalMetricsClient, ClinicalMetricsClient>(services, clinicalUri);
+        RegisterTypedClient<IBillingMetricsClient, BillingMetricsClient>(services, billingUri);
 
         return services;
     }

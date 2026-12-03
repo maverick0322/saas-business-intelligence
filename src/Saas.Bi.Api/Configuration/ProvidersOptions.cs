@@ -11,6 +11,10 @@ public sealed class ProvidersOptions
     public ProviderEndpointOptions Agenda { get; set; } = new();
 
     public ProviderEndpointOptions Documents { get; set; } = new();
+
+    public ProviderEndpointOptions Clinical { get; set; } = new();
+
+    public ProviderEndpointOptions Billing { get; set; } = new();
 }
 
 public sealed class ProviderEndpointOptions

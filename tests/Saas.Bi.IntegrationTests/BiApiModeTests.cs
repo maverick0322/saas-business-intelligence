@@ -31,7 +31,9 @@ public sealed class BiApiModeTests
             ["Providers:Identity:BaseUrl"] = "https://identity.internal",
             ["Providers:Platform:BaseUrl"] = "https://platform.internal",
             ["Providers:Agenda:BaseUrl"] = "https://agenda.internal",
-            ["Providers:Documents:BaseUrl"] = "https://documents.internal"
+            ["Providers:Documents:BaseUrl"] = "https://documents.internal",
+            ["Providers:Clinical:BaseUrl"] = "https://clinical.internal",
+            ["Providers:Billing:BaseUrl"] = "https://billing.internal"
         });
 
         Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
@@ -48,7 +50,9 @@ public sealed class BiApiModeTests
             ["Providers:Identity:BaseUrl"] = "http://identity.internal",
             ["Providers:Platform:BaseUrl"] = "https://platform.internal",
             ["Providers:Agenda:BaseUrl"] = "https://agenda.internal",
-            ["Providers:Documents:BaseUrl"] = "https://documents.internal"
+            ["Providers:Documents:BaseUrl"] = "https://documents.internal",
+            ["Providers:Clinical:BaseUrl"] = "https://clinical.internal",
+            ["Providers:Billing:BaseUrl"] = "https://billing.internal"
         });
 
         Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
@@ -65,7 +69,9 @@ public sealed class BiApiModeTests
             ["Providers:Identity:BaseUrl"] = "https://identity.internal",
             ["Providers:Platform:BaseUrl"] = "https://platform.internal",
             ["Providers:Agenda:BaseUrl"] = "https://agenda.internal",
-            ["Providers:Documents:BaseUrl"] = "https://documents.internal"
+            ["Providers:Documents:BaseUrl"] = "https://documents.internal",
+            ["Providers:Clinical:BaseUrl"] = "https://clinical.internal",
+            ["Providers:Billing:BaseUrl"] = "https://billing.internal"
         });
         using var client = factory.CreateClient();
 

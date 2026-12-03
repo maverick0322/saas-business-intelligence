@@ -136,6 +136,15 @@ internal static class ProviderJsonHelper
             && value >= 0;
     }
 
+    public static bool TryReadNonNegativeDecimal(JsonElement element, string name, out decimal value)
+    {
+        value = 0m;
+        return element.TryGetProperty(name, out var prop)
+            && prop.ValueKind == JsonValueKind.Number
+            && prop.TryGetDecimal(out value)
+            && value >= 0m;
+    }
+
     public static bool TryReadNullableInt32(JsonElement element, string name, out int? value)
     {
         value = null;

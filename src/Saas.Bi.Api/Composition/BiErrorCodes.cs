@@ -19,4 +19,8 @@ public static class BiErrorCodes
     public const string AgendaIncompatiblePayload = "BI_AGENDA_INCOMPATIBLE_PAYLOAD";
     public const string DocumentsUnavailable = "BI_DOCUMENTS_UNAVAILABLE";
     public const string DocumentsIncompatiblePayload = "BI_DOCUMENTS_INCOMPATIBLE_PAYLOAD";
+    public const string ClinicalUnavailable = "BI_CLINICAL_UNAVAILABLE";
+    public const string ClinicalIncompatiblePayload = "BI_CLINICAL_INCOMPATIBLE_PAYLOAD";
+    public const string BillingUnavailable = "BI_BILLING_UNAVAILABLE";
+    public const string BillingIncompatiblePayload = "BI_BILLING_INCOMPATIBLE_PAYLOAD";
 }

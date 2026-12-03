@@ -15,7 +15,9 @@ internal sealed class AgendaMetricsClient(
 {
     public const string ProviderName = "Agenda";
     public const string PlatformActivityRelativePath = "/v1/metrics/platform/activity";
+    public const string ClinicActivityRelativePath = "/v1/metrics/clinic/activity";
     public const string ExpectedKpiKey = "APPOINTMENT_ACTIVITY";
+    public const string ExpectedClinicKpiKey = "AGENDA_ACTIVITY";
 
     private readonly HttpClient _httpClient = httpClient;
     private readonly int _maxResponseBytes = options.Value.Agenda.MaxResponseBytes;
@@ -29,7 +31,7 @@ internal sealed class AgendaMetricsClient(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(bearerToken);
 
-        var path = BuildPath(period);
+        var path = BuildPath(PlatformActivityRelativePath, period);
         var httpResult = await ProviderHttpHelper.SendGetWithBearerAsync(
             _httpClient,
             ProviderName,
@@ -49,16 +51,119 @@ internal sealed class AgendaMetricsClient(
         };
     }
 
-    private static string BuildPath(DashboardPeriod? period)
+    public async Task<ProviderFetchResult<AgendaClinicActivityEnvelopeDto>> GetClinicActivityAsync(
+        string bearerToken,
+        DashboardPeriod? period,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(bearerToken);
+
+        var path = BuildPath(ClinicActivityRelativePath, period);
+        var httpResult = await ProviderHttpHelper.SendGetWithBearerAsync(
+            _httpClient,
+            ProviderName,
+            path,
+            bearerToken,
+            _maxResponseBytes,
+            _timeout,
+            _logger,
+            cancellationToken);
+
+        return httpResult.Kind switch
+        {
+            ProviderHttpOutcomeKind.Success => ParseAndValidateClinic(httpResult.BodyBytes!, period),
+            ProviderHttpOutcomeKind.Unauthorized or ProviderHttpOutcomeKind.Forbidden =>
+                ProviderFetchResult<AgendaClinicActivityEnvelopeDto>.SecurityRejected(BiErrorCodes.ProviderSecurityRejected),
+            _ => ProviderFetchResult<AgendaClinicActivityEnvelopeDto>.Unavailable(BiErrorCodes.AgendaUnavailable)
+        };
+    }
+
+    private static string BuildPath(string basePath, DashboardPeriod? period)
     {
         if (period is null)
         {
-            return PlatformActivityRelativePath;
+            return basePath;
         }
 
         var from = period.FromDateGmt6.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var to = period.ToDateGmt6.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        return $"{PlatformActivityRelativePath}?fromDateGmt6={from}&toDateGmt6={to}";
+        return $"{basePath}?fromDateGmt6={from}&toDateGmt6={to}";
+    }
+
+    private ProviderFetchResult<AgendaClinicActivityEnvelopeDto> ParseAndValidateClinic(
+        byte[] bodyBytes,
+        DashboardPeriod? requestedPeriod)
+    {
+        if (!TryParseClinicEnvelope(bodyBytes, requestedPeriod, out var envelope))
+        {
+            _logger.LogWarning("Agenda clinic activity response violated expected BI contract.");
+            return ProviderFetchResult<AgendaClinicActivityEnvelopeDto>.Unavailable(
+                BiErrorCodes.AgendaIncompatiblePayload);
+        }
+
+        return ProviderFetchResult<AgendaClinicActivityEnvelopeDto>.Success(envelope!);
+    }
+
+    private static bool TryParseClinicEnvelope(
+        byte[] bodyBytes,
+        DashboardPeriod? requestedPeriod,
+        out AgendaClinicActivityEnvelopeDto? envelope)
+    {
+        envelope = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(bodyBytes);
+            var root = doc.RootElement;
+            if (!ProviderJsonHelper.HasUniquePropertyNames(root)
+                || !ProviderJsonHelper.TryReadRequiredString(root, "kpiKey", out var kpiKey)
+                || !string.Equals(kpiKey, ExpectedClinicKpiKey, StringComparison.Ordinal)
+                || !ProviderJsonHelper.TryReadRequiredString(root, "status", out var status)
+                || !KpiStatus.IsValid(status)
+                || !ProviderJsonHelper.TryReadStrictGmt6Timestamp(root, "evaluatedAtGmt6", out var evaluatedAtGmt6)
+                || !ProviderJsonHelper.TryReadNullableDateOnly(root, "periodStartGmt6", out var pStart)
+                || !ProviderJsonHelper.TryReadNullableDateOnly(root, "periodEndGmt6", out var pEnd)
+                || !root.TryGetProperty("data", out var dataEl))
+            {
+                return false;
+            }
+
+            if (!string.Equals(status, KpiStatus.Available, StringComparison.Ordinal))
+            {
+                if (dataEl.ValueKind != JsonValueKind.Null)
+                {
+                    return false;
+                }
+
+                envelope = new AgendaClinicActivityEnvelopeDto(
+                    kpiKey, status, null, evaluatedAtGmt6,
+                    pStart?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    pEnd?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                return true;
+            }
+
+            if (!MatchesRequestedPeriod(requestedPeriod, pStart, pEnd)
+                || !ProviderJsonHelper.HasUniquePropertyNames(dataEl)
+                || !ProviderJsonHelper.TryReadNonNegativeInt64(dataEl, "total", out var total)
+                || !dataEl.TryGetProperty("byStatus", out var statusEl)
+                || !TryParseStatusBreakdown(statusEl, out var breakdown)
+                || !TryVerifyStatusSum(breakdown!, total))
+            {
+                return false;
+            }
+
+            envelope = new AgendaClinicActivityEnvelopeDto(
+                kpiKey,
+                status,
+                new AgendaClinicActivityDataDto(total, breakdown!),
+                evaluatedAtGmt6,
+                pStart?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                pEnd?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private ProviderFetchResult<AgendaPlatformActivityEnvelopeDto> ParseAndValidate(
