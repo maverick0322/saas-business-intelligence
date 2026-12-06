@@ -49,7 +49,7 @@ public sealed class ClinicDashboardIntegrationTests
                     id = AdminClinicId,
                     tenantId = TenantA,
                     role = BiRoles.AdminClinica,
-                    active = true
+                    active = true, mustChangePassword = false
                 })));
             }
 
@@ -123,7 +123,7 @@ public sealed class ClinicDashboardIntegrationTests
                     id = AdminClinicId,
                     tenantId = TenantA,
                     role = BiRoles.AdminClinica,
-                    active = true
+                    active = true, mustChangePassword = false
                 })),
                 "/v1/metrics/clinic/activity" => JsonResponse(HttpStatusCode.OK, AgendaClinicJson(null, null)),
                 "/v1/metrics/clinic/encounters" => JsonResponse(HttpStatusCode.OK, ClinicalEncountersJson(null, null)),
@@ -165,7 +165,7 @@ public sealed class ClinicDashboardIntegrationTests
                     id = AdminClinicId,
                     tenantId = TenantA,
                     role = BiRoles.AdminClinica,
-                    active = true
+                    active = true, mustChangePassword = false
                 })),
                 "/v1/metrics/clinic/activity" => JsonResponse(HttpStatusCode.OK, AgendaClinicJson(null, null)),
                 "/v1/metrics/clinic/encounters" => new HttpResponseMessage(HttpStatusCode.Forbidden),
@@ -223,7 +223,7 @@ public sealed class ClinicDashboardIntegrationTests
                     id = aid,
                     tenantId = tid,
                     role = BiRoles.AdminClinica,
-                    active = true
+                    active = true, mustChangePassword = false
                 }));
             }
 

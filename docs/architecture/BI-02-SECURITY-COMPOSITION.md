@@ -31,12 +31,12 @@ Implementado en `src/Saas.Bi.Api/Security/`:
 Implementado en `src/Saas.Bi.Api/Integrations/Identity/IdentityAuthorizationClient.cs`:
 
 - Propaga exclusivamente el JWT Bearer original validado por solicitud (sin `DefaultRequestHeaders` compartidos).
-- Deserializa únicamente `id`, `tenantId`, `role` y `active` de `AccountProfileDto` con validación explícita de presencia y tipo (sin valores predeterminados ante campos ausentes y sin persistir ni registrar datos de perfil).
-- Contrasta `id == AccountId`, `role == Role`, `tenantId == TenantId` y `active == true`.
+- Deserializa `id`, `tenantId`, `role`, `active` y `mustChangePassword` de `AccountProfileDto` y valida presencia, unicidad y tipo.
+- Exige `id == AccountId`, `role == Role`, `tenantId == TenantId`, `active == true` y `mustChangePassword == false`.
 - Identity ya consulta a Platform (`MayAuthenticate`) durante `/v1/auth/me`; BI no duplica esa llamada ni reconstruye reglas comerciales.
 - Clasificación:
   - Identity `401` → no autenticado (`401`).
-  - Identity `403`, `404`, `active == false` o discrepancia de identidad/rol/ámbito → acceso denegado (`403`).
+  - Identity `403`, `404`, `active == false`, cambio de contraseña pendiente o discrepancia de identidad, rol o ámbito → acceso denegado (`403`).
   - Identity `503`, timeout, error de transporte, respuesta excedida o payload incompatible → servicio no disponible (`503`).
 - Se ejecuta **una sola vez por solicitud de dashboard**, antes de consultar proveedores, sin caché de autorizaciones.
 - **Limitación documentada (`IDENTITY-SEC-01`):** `/v1/auth/me` valida cuenta activa, rol y acceso efectivo del tenant en tiempo real, pero no acredita revocación inmediata de cada access token tras `POST /v1/auth/logout` mientras el token siga vigente (`<= 15m + 30s`). No se introduce Redis ni blacklist en esta fase.
