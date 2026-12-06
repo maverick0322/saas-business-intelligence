@@ -76,8 +76,11 @@ public sealed class ClinicDashboardClientsTests
         Assert.Equal(BiErrorCodes.ClinicalIncompatiblePayload, bad.ErrorCode);
     }
 
-    [Fact]
-    public async Task Billing_Client_Supports_Decimal_Precision_And_NotApplicable_With_Null_Data()
+    [Theory]
+    [InlineData("efectivo", "tarjeta", "transferencia")]
+    [InlineData("EFECTIVO", "TARJETA", "TRANSFERENCIA")]
+    public async Task Billing_Client_Supports_Decimal_Precision_And_NotApplicable_With_Null_Data(
+        string efectivo, string tarjeta, string transferencia)
     {
         var paymentsJson = $$"""
         {
@@ -86,13 +89,13 @@ public sealed class ClinicDashboardClientsTests
           "data": {
             "totalMxn": 1250.75,
             "paymentCount": 2,
-            "byMethod": { "EFECTIVO": 500.25, "TARJETA": 750.50, "TRANSFERENCIA": 0.00 },
+            "byMethod": { "{{efectivo}}": 500.25, "{{tarjeta}}": 750.50, "{{transferencia}}": 0.00 },
             "bySpecialist": [
               {
                 "specialistId": "{{Spec1}}",
                 "paymentCount": 2,
                 "totalMxn": 1250.75,
-                "byMethod": { "EFECTIVO": 500.25, "TARJETA": 750.50, "TRANSFERENCIA": 0.00 }
+                "byMethod": { "{{efectivo}}": 500.25, "{{tarjeta}}": 750.50, "{{transferencia}}": 0.00 }
               }
             ]
           },
