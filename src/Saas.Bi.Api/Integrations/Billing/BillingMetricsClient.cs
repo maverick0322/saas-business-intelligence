@@ -267,9 +267,11 @@ internal sealed class BillingMetricsClient(
             return false;
         }
 
-        if (!ProviderJsonHelper.TryReadNonNegativeDecimal(el, "EFECTIVO", out var efectivo)
-            || !ProviderJsonHelper.TryReadNonNegativeDecimal(el, "TARJETA", out var tarjeta)
-            || !ProviderJsonHelper.TryReadNonNegativeDecimal(el, "TRANSFERENCIA", out var transferencia))
+        // Billing emits lowercase JSON property names. Preserve the earlier uppercase envelope.
+        var lowercase = el.TryGetProperty("efectivo", out _);
+        if (!ProviderJsonHelper.TryReadNonNegativeDecimal(el, lowercase ? "efectivo" : "EFECTIVO", out var efectivo)
+            || !ProviderJsonHelper.TryReadNonNegativeDecimal(el, lowercase ? "tarjeta" : "TARJETA", out var tarjeta)
+            || !ProviderJsonHelper.TryReadNonNegativeDecimal(el, lowercase ? "transferencia" : "TRANSFERENCIA", out var transferencia))
         {
             return false;
         }
