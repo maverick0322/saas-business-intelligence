@@ -53,11 +53,11 @@ public sealed class IdentityAuthorizationClientTests
         var actor = new BiActorContext(accountId, BiRoles.AdminClinica, tenantId);
 
         var inactiveClient = CreateClient((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.OK,
-            JsonSerializer.Serialize(new { id = accountId, tenantId, role = BiRoles.AdminClinica, active = false }))));
+            JsonSerializer.Serialize(new { id = accountId, tenantId, role = BiRoles.AdminClinica, active = false, mustChangePassword = false }))));
         var roleChangedClient = CreateClient((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.OK,
-            JsonSerializer.Serialize(new { id = accountId, tenantId, role = BiRoles.Especialista, active = true }))));
+            JsonSerializer.Serialize(new { id = accountId, tenantId, role = BiRoles.Especialista, active = true, mustChangePassword = false }))));
         var tenantMismatchClient = CreateClient((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.OK,
-            JsonSerializer.Serialize(new { id = accountId, tenantId = Guid.NewGuid(), role = BiRoles.AdminClinica, active = true }))));
+            JsonSerializer.Serialize(new { id = accountId, tenantId = Guid.NewGuid(), role = BiRoles.AdminClinica, active = true, mustChangePassword = false }))));
 
         var r1 = await inactiveClient.VerifyEffectiveAuthorizationAsync(actor, "jwt", TestContext.Current.CancellationToken);
         var r2 = await roleChangedClient.VerifyEffectiveAuthorizationAsync(actor, "jwt", TestContext.Current.CancellationToken);
@@ -69,6 +69,24 @@ public sealed class IdentityAuthorizationClientTests
         Assert.Equal(BiErrorCodes.ActorMismatch, r2.ErrorCode);
         Assert.Equal(EffectiveAuthorizationOutcome.Forbidden, r3.Outcome);
         Assert.Equal(BiErrorCodes.ActorMismatch, r3.ErrorCode);
+    }
+
+    [Theory]
+    [InlineData(",\"mustChangePassword\":true", EffectiveAuthorizationOutcome.Forbidden)]
+    [InlineData("", EffectiveAuthorizationOutcome.ServiceUnavailable)]
+    [InlineData(",\"mustChangePassword\":\"false\"", EffectiveAuthorizationOutcome.ServiceUnavailable)]
+    [InlineData(",\"mustChangePassword\":false,\"MustChangePassword\":true", EffectiveAuthorizationOutcome.ServiceUnavailable)]
+    public async Task Password_Change_Status_Must_Be_A_Single_Explicit_Boolean(
+        string passwordStatusField,
+        EffectiveAuthorizationOutcome expected)
+    {
+        var actor = new BiActorContext(Guid.NewGuid(), BiRoles.SuperAdmin, null);
+        var payload = $$"""{"id":"{{actor.AccountId:D}}","tenantId":null,"role":"SUPER_ADMIN","active":true{{passwordStatusField}}}""";
+        var client = CreateClient((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.OK, payload)));
+
+        var result = await client.VerifyEffectiveAuthorizationAsync(actor, "jwt", TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, result.Outcome);
     }
 
     [Theory]
@@ -139,7 +157,7 @@ public sealed class IdentityAuthorizationClientTests
             observedTokens.Add(token);
             var (id, tid) = token == "jwt-tenant-1" ? (account1, tenant1) : (account2, tenant2);
             return Task.FromResult(JsonResponse(HttpStatusCode.OK,
-                JsonSerializer.Serialize(new { id, tenantId = tid, role = BiRoles.AdminClinica, active = true })));
+                JsonSerializer.Serialize(new { id, tenantId = tid, role = BiRoles.AdminClinica, active = true, mustChangePassword = false })));
         });
 
         var actor1 = new BiActorContext(account1, BiRoles.AdminClinica, tenant1);
@@ -175,7 +193,7 @@ public sealed class IdentityAuthorizationClientTests
     {
         var actor = new BiActorContext(Guid.NewGuid(), BiRoles.SuperAdmin, null);
         var client = CreateClient((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.OK,
-            JsonSerializer.Serialize(new { id = Guid.NewGuid(), tenantId = (Guid?)null, role = BiRoles.SuperAdmin, active = true }))));
+            JsonSerializer.Serialize(new { id = Guid.NewGuid(), tenantId = (Guid?)null, role = BiRoles.SuperAdmin, active = true, mustChangePassword = false }))));
 
         var result = await client.VerifyEffectiveAuthorizationAsync(actor, "jwt", TestContext.Current.CancellationToken);
 
@@ -186,21 +204,21 @@ public sealed class IdentityAuthorizationClientTests
     public static TheoryData<string> AmbiguousOrIncompletePayloads() =>
     [
         // active duplicado contradictorio
-        """{"id":"11111111-1111-1111-1111-111111111111","tenantId":"22222222-2222-2222-2222-222222222222","role":"ADMIN_CLINICA","active":false,"active":true}""",
+        """{"id":"11111111-1111-1111-1111-111111111111","tenantId":"22222222-2222-2222-2222-222222222222","role":"ADMIN_CLINICA","active":false,"active":true,"mustChangePassword":false}""",
         // colisión de capitalización en active
-        """{"id":"11111111-1111-1111-1111-111111111111","tenantId":"22222222-2222-2222-2222-222222222222","role":"ADMIN_CLINICA","Active":false,"active":true}""",
+        """{"id":"11111111-1111-1111-1111-111111111111","tenantId":"22222222-2222-2222-2222-222222222222","role":"ADMIN_CLINICA","Active":false,"active":true,"mustChangePassword":false}""",
         // id duplicado/ambiguo
-        """{"id":"11111111-1111-1111-1111-111111111111","Id":"99999999-9999-9999-9999-999999999999","tenantId":"22222222-2222-2222-2222-222222222222","role":"ADMIN_CLINICA","active":true}""",
+        """{"id":"11111111-1111-1111-1111-111111111111","Id":"99999999-9999-9999-9999-999999999999","tenantId":"22222222-2222-2222-2222-222222222222","role":"ADMIN_CLINICA","active":true,"mustChangePassword":false}""",
         // role duplicado/ambiguo
-        """{"id":"11111111-1111-1111-1111-111111111111","tenantId":"22222222-2222-2222-2222-222222222222","role":"ADMIN_CLINICA","Role":"ESPECIALISTA","active":true}""",
+        """{"id":"11111111-1111-1111-1111-111111111111","tenantId":"22222222-2222-2222-2222-222222222222","role":"ADMIN_CLINICA","Role":"ESPECIALISTA","active":true,"mustChangePassword":false}""",
         // tenantId duplicado/ambiguo
-        """{"id":"11111111-1111-1111-1111-111111111111","tenantId":"22222222-2222-2222-2222-222222222222","TenantId":"33333333-3333-3333-3333-333333333333","role":"ADMIN_CLINICA","active":true}""",
+        """{"id":"11111111-1111-1111-1111-111111111111","tenantId":"22222222-2222-2222-2222-222222222222","TenantId":"33333333-3333-3333-3333-333333333333","role":"ADMIN_CLINICA","active":true,"mustChangePassword":false}""",
         // ausencia explícita de id
-        """{"tenantId":"22222222-2222-2222-2222-222222222222","role":"ADMIN_CLINICA","active":true}""",
+        """{"tenantId":"22222222-2222-2222-2222-222222222222","role":"ADMIN_CLINICA","active":true,"mustChangePassword":false}""",
         // ausencia explícita de tenantId
-        """{"id":"11111111-1111-1111-1111-111111111111","role":"ADMIN_CLINICA","active":true}""",
+        """{"id":"11111111-1111-1111-1111-111111111111","role":"ADMIN_CLINICA","active":true,"mustChangePassword":false}""",
         // ausencia explícita de role
-        """{"id":"11111111-1111-1111-1111-111111111111","tenantId":"22222222-2222-2222-2222-222222222222","active":true}"""
+        """{"id":"11111111-1111-1111-1111-111111111111","tenantId":"22222222-2222-2222-2222-222222222222","active":true,"mustChangePassword":false}"""
     ];
 
     private static IdentityAuthorizationClient CreateClient(
