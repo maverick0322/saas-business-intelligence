@@ -62,6 +62,11 @@ internal sealed class IdentityAuthorizationClient(
             return EffectiveAuthorizationResult.Forbidden(BiErrorCodes.AccountDisabled);
         }
 
+        if (profile.MustChangePassword)
+        {
+            return EffectiveAuthorizationResult.Forbidden(BiErrorCodes.IdentityForbidden);
+        }
+
         if (profile.Id != actor.AccountId
             || !string.Equals(profile.Role, actor.Role, StringComparison.Ordinal)
             || profile.TenantId != actor.TenantId)
@@ -89,12 +94,13 @@ internal sealed class IdentityAuthorizationClient(
             if (!TryReadRequiredGuid(root, "id", out var id)
                 || !TryReadNullableGuid(root, "tenantId", out var tenantId)
                 || !TryReadRequiredString(root, "role", out var role)
-                || !TryReadRequiredBool(root, "active", out var active))
+                || !TryReadRequiredBool(root, "active", out var active)
+                || !TryReadRequiredBool(root, "mustChangePassword", out var mustChangePassword))
             {
                 return false;
             }
 
-            summary = new IdentityAccountSummary(id, tenantId, role, active);
+            summary = new IdentityAccountSummary(id, tenantId, role, active, mustChangePassword);
             return true;
         }
         catch (JsonException)
@@ -195,5 +201,6 @@ internal sealed class IdentityAuthorizationClient(
         Guid Id,
         Guid? TenantId,
         string Role,
-        bool Active);
+        bool Active,
+        bool MustChangePassword);
 }

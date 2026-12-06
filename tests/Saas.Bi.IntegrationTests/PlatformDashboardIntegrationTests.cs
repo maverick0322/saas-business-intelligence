@@ -56,7 +56,7 @@ public sealed class PlatformDashboardIntegrationTests
                     id = SuperAdminId,
                     tenantId = (Guid?)null,
                     role = BiRoles.SuperAdmin,
-                    active = true
+                    active = true, mustChangePassword = false
                 }));
             }
 
@@ -173,7 +173,7 @@ public sealed class PlatformDashboardIntegrationTests
                     id = SuperAdminId,
                     tenantId = (Guid?)null,
                     role = BiRoles.SuperAdmin,
-                    active = true
+                    active = true, mustChangePassword = false
                 })),
                 "/v1/bi/aggregates/tenants-by-state" => JsonResponse(HttpStatusCode.OK, TenantsByStateJson()),
                 "/v1/bi/aggregates/contracted-capacity" => JsonResponse(HttpStatusCode.OK, ZeroEligibleCapacityJson()),
@@ -207,7 +207,7 @@ public sealed class PlatformDashboardIntegrationTests
                     id = SuperAdminId,
                     tenantId = (Guid?)null,
                     role = BiRoles.SuperAdmin,
-                    active = true
+                    active = true, mustChangePassword = false
                 })),
                 "/v1/bi/aggregates/tenants-by-state" => JsonResponse(HttpStatusCode.OK, TenantsByStateJson()),
                 "/v1/bi/aggregates/contracted-capacity" => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
@@ -272,7 +272,7 @@ public sealed class PlatformDashboardIntegrationTests
                     id,
                     tenantId = (Guid?)null,
                     role = BiRoles.SuperAdmin,
-                    active = true
+                    active = true, mustChangePassword = false
                 }));
             }
 
