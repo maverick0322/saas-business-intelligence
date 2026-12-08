@@ -11,7 +11,8 @@ internal static class PlanOccupancyCalculator
     {
         ArgumentNullException.ThrowIfNull(tenant);
 
-        return tenant.HasPlan
+        return !string.Equals(tenant.OperationalState, "PENDIENTE_ADMIN", StringComparison.Ordinal)
+            && tenant.HasPlan
             && tenant.PlanId is Guid planId
             && planId != Guid.Empty
             && string.Equals(tenant.CommercialValidityStatus, PlatformCommercialValidityStatuses.Valid, StringComparison.Ordinal)

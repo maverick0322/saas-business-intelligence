@@ -111,6 +111,27 @@ public sealed class PlanOccupancyCalculatorTests
         Assert.Null(result.Data);
     }
 
+    [Fact]
+    public void Pending_Admin_Tenant_In_Catalog_Does_Not_Cause_Unavailable()
+    {
+        var activeId = Guid.NewGuid();
+        var pendingId = Guid.NewGuid();
+        var planId = Guid.NewGuid();
+
+        var capacity = BuildCapacity(
+            MakeTenant(activeId, "ACTIVA", planId, "PRO", "Pro", 10, 10, PlatformCommercialValidityStatuses.Valid, true),
+            MakeTenant(pendingId, "PENDIENTE_ADMIN", planId, "PRO", "Pro", 10, 10, PlatformCommercialValidityStatuses.Valid, false));
+
+        var identity = BuildIdentity([activeId], [(activeId, 4)]);
+        var result = PlanOccupancyCalculator.Calculate(capacity, identity);
+
+        Assert.Equal(KpiTaskOutcome.Available, result.Outcome);
+        var data = Assert.IsType<PlanOccupancyKpiData>(result.Data);
+        Assert.Equal(1, data.EligibleClinics);
+        Assert.Equal(4, data.EnabledAccounts);
+        Assert.Equal(10, data.EffectiveCapacity);
+    }
+
     private static PlatformContractedCapacityDataDto BuildCapacity(params TenantContractedCapacityDto[] tenants) =>
         new(tenants.Length, tenants.Count(t => t.HasPlan), tenants.Count(t => !t.HasPlan),
             tenants.Count(t => t.HasApplicableQuota), tenants.Count(t => !t.HasApplicableQuota),

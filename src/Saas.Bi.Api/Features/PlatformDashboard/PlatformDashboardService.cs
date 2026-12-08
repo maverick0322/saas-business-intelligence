@@ -187,7 +187,7 @@ public sealed class PlatformDashboardService(
             return KpiTaskResult.SecurityRejected();
         }
 
-        if (!TryGetCatalog(capacityResult, out var catalogTenants, out var tenantNames))
+        if (!TryGetCatalog(capacityResult, out var knownTenants, out var requiredTenants, out var tenantNames))
         {
             return KpiTaskResult.Unavailable(capacityResult.ErrorCode);
         }
@@ -205,8 +205,8 @@ public sealed class PlatformDashboardService(
         if (!ProviderCoverageValidator.IsAvailableCoverageValid(
                 agendaResult.Data.Coverage,
                 dataTenantIds,
-                catalogTenants,
-                catalogTenants))
+                knownTenants,
+                requiredTenants))
         {
             return KpiTaskResult.Unavailable(BiErrorCodes.AgendaIncompatiblePayload);
         }
@@ -249,7 +249,7 @@ public sealed class PlatformDashboardService(
             return KpiTaskResult.SecurityRejected();
         }
 
-        if (!TryGetCatalog(capacityResult, out var catalogTenants, out var tenantNames))
+        if (!TryGetCatalog(capacityResult, out var knownTenants, out var requiredTenants, out var tenantNames))
         {
             return KpiTaskResult.Unavailable(capacityResult.ErrorCode);
         }
@@ -267,8 +267,8 @@ public sealed class PlatformDashboardService(
         if (!ProviderCoverageValidator.IsAvailableCoverageValid(
                 docsResult.Data.Coverage,
                 dataTenantIds,
-                catalogTenants,
-                catalogTenants))
+                knownTenants,
+                requiredTenants))
         {
             return KpiTaskResult.Unavailable(BiErrorCodes.DocumentsIncompatiblePayload);
         }
@@ -289,10 +289,12 @@ public sealed class PlatformDashboardService(
 
     private static bool TryGetCatalog(
         ProviderFetchResult<PlatformContractedCapacityEnvelopeDto> capacityResult,
-        out HashSet<Guid> catalogTenants,
+        out HashSet<Guid> knownTenants,
+        out HashSet<Guid> requiredTenants,
         out Dictionary<Guid, string> tenantNames)
     {
-        catalogTenants = [];
+        knownTenants = [];
+        requiredTenants = [];
         tenantNames = [];
 
         if (!capacityResult.IsSuccess
@@ -305,7 +307,12 @@ public sealed class PlatformDashboardService(
 
         foreach (var tenant in capacityResult.Data.Data.Tenants)
         {
-            catalogTenants.Add(tenant.TenantId);
+            knownTenants.Add(tenant.TenantId);
+            if (!string.Equals(tenant.OperationalState, "PENDIENTE_ADMIN", StringComparison.Ordinal))
+            {
+                requiredTenants.Add(tenant.TenantId);
+            }
+
             tenantNames[tenant.TenantId] = tenant.Name;
         }
 
