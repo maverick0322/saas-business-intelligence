@@ -45,7 +45,9 @@ public sealed class ClinicDashboardService(
             new(ClinicDashboardKpiKeys.ClinicPayments, (token, ct) =>
                 FetchClinicPaymentsAsync(token, period, ct)),
             new(ClinicDashboardKpiKeys.ClinicCuts, (token, ct) =>
-                FetchClinicCutsAsync(token, period, ct))
+                FetchClinicCutsAsync(token, period, ct)),
+            new(ClinicDashboardKpiKeys.OperatingRoomsUsage, (token, ct) =>
+                FetchClinicOperatingRoomsUsageAsync(token, period, ct))
         };
 
         var coordination = await _coordinator.CoordinateAsync(actor, bearerToken, tasks, cancellationToken);
@@ -209,6 +211,57 @@ public sealed class ClinicDashboardService(
             d.ConfirmedAmountMxn,
             d.ObservedAmountMxn,
             d.PreparadoAmountMxn));
+    }
+
+    private async Task<KpiTaskResult> FetchClinicOperatingRoomsUsageAsync(
+        string bearerToken,
+        DashboardPeriod? period,
+        CancellationToken cancellationToken)
+    {
+        var result = await _agendaClient.GetClinicOperatingRoomsUsageAsync(bearerToken, period, cancellationToken);
+        if (result.Outcome == ProviderFetchOutcome.SecurityRejected)
+        {
+            return KpiTaskResult.SecurityRejected(result.ErrorCode);
+        }
+
+        if (!result.IsSuccess || result.Data is null)
+        {
+            return KpiTaskResult.Unavailable(result.ErrorCode);
+        }
+
+        var envelope = result.Data;
+        if (!string.Equals(envelope.Status, KpiStatus.Available, StringComparison.Ordinal) || envelope.Data is null)
+        {
+            return string.Equals(envelope.Status, KpiStatus.NotApplicable, StringComparison.Ordinal)
+                ? KpiTaskResult.NotApplicable()
+                : KpiTaskResult.Unavailable();
+        }
+
+        var d = envelope.Data;
+        var s = d.ByStatus;
+        return KpiTaskResult.Available(new ClinicOperatingRoomUsageKpiData(
+            d.TotalOperatingRooms,
+            d.ActiveOperatingRooms,
+            d.TotalReservations,
+            new OperatingRoomStatusBreakdownResponse(
+                s.PendienteConfirmacion, s.Confirmada, s.Rechazada, s.Cancelada, s.Completada),
+            d.ConfirmedHours,
+            d.PendingHours,
+            d.ByRoom
+                .Select(r => new OperatingRoomUsageByRoomResponse(
+                    r.OperatingRoomId,
+                    r.RoomCode,
+                    r.RoomName,
+                    r.Active,
+                    r.TotalReservations,
+                    r.ConfirmedCount,
+                    r.CompletedCount,
+                    r.PendingCount,
+                    r.RejectedCount,
+                    r.CancelledCount,
+                    r.ConfirmedHours,
+                    r.UtilizationRatePct))
+                .ToArray()));
     }
 
     private static PaymentMethodBreakdownResponse MapPaymentMethods(PaymentMethodBreakdownDto dto) =>

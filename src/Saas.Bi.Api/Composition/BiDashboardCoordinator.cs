@@ -60,7 +60,7 @@ public sealed class BiDashboardCoordinator(
     TimeProvider timeProvider,
     ILogger<BiDashboardCoordinator> logger)
 {
-    public const int MaxIndicatorsPerDashboard = 4;
+    public const int MaxIndicatorsPerDashboard = 8;
 
     private readonly IIdentityAuthorizationClient _identityClient = identityClient;
     private readonly TimeProvider _timeProvider = timeProvider;
