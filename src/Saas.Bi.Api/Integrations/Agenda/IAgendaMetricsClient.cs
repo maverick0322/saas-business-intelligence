@@ -14,4 +14,9 @@ public interface IAgendaMetricsClient
         string bearerToken,
         DashboardPeriod? period,
         CancellationToken cancellationToken);
+
+    Task<ProviderFetchResult<AgendaOperatingRoomsEnvelopeDto>> GetClinicOperatingRoomsUsageAsync(
+        string bearerToken,
+        DashboardPeriod? period,
+        CancellationToken cancellationToken);
 }

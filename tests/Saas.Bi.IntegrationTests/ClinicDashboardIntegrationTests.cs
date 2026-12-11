@@ -56,6 +56,7 @@ public sealed class ClinicDashboardIntegrationTests
             return Task.FromResult(path switch
             {
                 "/v1/metrics/clinic/activity" => JsonResponse(HttpStatusCode.OK, AgendaClinicJson("2026-11-01", "2026-11-30")),
+                "/v1/metrics/clinic/operating-rooms" => JsonResponse(HttpStatusCode.OK, AgendaOperatingRoomsJson("2026-11-01", "2026-11-30")),
                 "/v1/metrics/clinic/encounters" => JsonResponse(HttpStatusCode.OK, ClinicalEncountersJson("2026-11-01", "2026-11-30")),
                 "/v1/metrics/clinic/payments" => JsonResponse(HttpStatusCode.OK, BillingPaymentsJson("2026-11-01", "2026-11-30")),
                 "/v1/metrics/clinic/cuts" => JsonResponse(HttpStatusCode.OK, BillingCutsJson("2026-11-01", "2026-11-30")),
@@ -76,11 +77,12 @@ public sealed class ClinicDashboardIntegrationTests
 
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         var indicators = doc.RootElement.GetProperty("indicators").EnumerateArray().ToArray();
-        Assert.Equal(4, indicators.Length);
+        Assert.Equal(5, indicators.Length);
         Assert.Equal(ClinicDashboardKpiKeys.ClinicActivity, indicators[0].GetProperty("kpiKey").GetString());
         Assert.Equal(ClinicDashboardKpiKeys.CompletedEncounters, indicators[1].GetProperty("kpiKey").GetString());
         Assert.Equal(ClinicDashboardKpiKeys.ClinicPayments, indicators[2].GetProperty("kpiKey").GetString());
         Assert.Equal(ClinicDashboardKpiKeys.ClinicCuts, indicators[3].GetProperty("kpiKey").GetString());
+        Assert.Equal(ClinicDashboardKpiKeys.OperatingRoomsUsage, indicators[4].GetProperty("kpiKey").GetString());
         Assert.All(indicators, i => Assert.Equal(KpiStatus.Available, i.GetProperty("status").GetString()));
         Assert.Equal(1, authMeCalls);
     }
@@ -126,6 +128,7 @@ public sealed class ClinicDashboardIntegrationTests
                     active = true, mustChangePassword = false
                 })),
                 "/v1/metrics/clinic/activity" => JsonResponse(HttpStatusCode.OK, AgendaClinicJson(null, null)),
+                "/v1/metrics/clinic/operating-rooms" => JsonResponse(HttpStatusCode.OK, AgendaOperatingRoomsJson(null, null)),
                 "/v1/metrics/clinic/encounters" => JsonResponse(HttpStatusCode.OK, ClinicalEncountersJson(null, null)),
                 "/v1/metrics/clinic/payments" => JsonResponse(HttpStatusCode.OK, BillingNotApplicableJson("RECORDED_PAYMENTS")),
                 "/v1/metrics/clinic/cuts" => JsonResponse(HttpStatusCode.OK, BillingNotApplicableJson("CUTS_STATUS")),
@@ -168,6 +171,7 @@ public sealed class ClinicDashboardIntegrationTests
                     active = true, mustChangePassword = false
                 })),
                 "/v1/metrics/clinic/activity" => JsonResponse(HttpStatusCode.OK, AgendaClinicJson(null, null)),
+                "/v1/metrics/clinic/operating-rooms" => JsonResponse(HttpStatusCode.OK, AgendaOperatingRoomsJson(null, null)),
                 "/v1/metrics/clinic/encounters" => new HttpResponseMessage(HttpStatusCode.Forbidden),
                 "/v1/metrics/clinic/payments" => JsonResponse(HttpStatusCode.OK, BillingPaymentsJson(null, null)),
                 "/v1/metrics/clinic/cuts" => JsonResponse(HttpStatusCode.OK, BillingCutsJson(null, null)),
@@ -230,6 +234,7 @@ public sealed class ClinicDashboardIntegrationTests
             return path switch
             {
                 "/v1/metrics/clinic/activity" => JsonResponse(HttpStatusCode.OK, AgendaClinicJson(null, null)),
+                "/v1/metrics/clinic/operating-rooms" => JsonResponse(HttpStatusCode.OK, AgendaOperatingRoomsJson(null, null)),
                 "/v1/metrics/clinic/encounters" => JsonResponse(HttpStatusCode.OK, ClinicalEncountersJson(null, null)),
                 "/v1/metrics/clinic/payments" => JsonResponse(HttpStatusCode.OK, BillingPaymentsJson(null, null)),
                 "/v1/metrics/clinic/cuts" => JsonResponse(HttpStatusCode.OK, BillingCutsJson(null, null)),
@@ -318,6 +323,14 @@ public sealed class ClinicDashboardIntegrationTests
         var ps = pStart is null ? "null" : $"\"{pStart}\"";
         var pe = pEnd is null ? "null" : $"\"{pEnd}\"";
         return $$$"""{"kpiKey":"AGENDA_ACTIVITY","status":"AVAILABLE","data":{"total":2,"byStatus":{"PROGRAMADA":1,"CONFIRMADA":0,"EN_CURSO":0,"COMPLETADA":1,"CANCELADA":0,"NO_ASISTIO":0}},"evaluatedAtGmt6":"2026-12-02T20:00:00-06:00","periodStartGmt6":{{{ps}}},"periodEndGmt6":{{{pe}}}}""";
+    }
+
+    private static string AgendaOperatingRoomsJson(string? pStart, string? pEnd)
+    {
+        var ps = pStart is null ? "null" : $"\"{pStart}\"";
+        var pe = pEnd is null ? "null" : $"\"{pEnd}\"";
+        var roomId = Guid.Parse("44444444-4444-4444-4444-444444444444");
+        return $$$"""{"kpiKey":"OPERATING_ROOM_USAGE","status":"AVAILABLE","data":{"totalOperatingRooms":1,"activeOperatingRooms":1,"totalReservations":2,"byStatus":{"PENDIENTE_CONFIRMACION":0,"CONFIRMADA":1,"RECHAZADA":0,"CANCELADA":0,"COMPLETADA":1},"confirmedHours":3.5,"pendingHours":0.0,"byRoom":[{"operatingRoomId":"{{{roomId}}}","roomCode":"QUIR-01","roomName":"Quirófano Central 1","active":true,"totalReservations":2,"confirmedCount":1,"completedCount":1,"pendingCount":0,"rejectedCount":0,"cancelledCount":0,"confirmedHours":3.5,"utilizationRatePct":12.5}]},"evaluatedAtGmt6":"2026-12-02T20:00:00-06:00","periodStartGmt6":{{{ps}}},"periodEndGmt6":{{{pe}}}}""";
     }
 
     private static string ClinicalEncountersJson(string? pStart, string? pEnd)

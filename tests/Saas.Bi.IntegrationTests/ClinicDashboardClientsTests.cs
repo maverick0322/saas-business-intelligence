@@ -45,6 +45,64 @@ public sealed class ClinicDashboardClientsTests
     }
 
     [Fact]
+    public async Task Agenda_OperatingRooms_Client_Validates_Contract_And_Rejects_Mismatched_Totals()
+    {
+        var roomId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+        var validJson = $$"""
+        {
+          "kpiKey": "OPERATING_ROOM_USAGE",
+          "status": "AVAILABLE",
+          "data": {
+            "totalOperatingRooms": 1,
+            "activeOperatingRooms": 1,
+            "totalReservations": 3,
+            "byStatus": {
+              "PENDIENTE_CONFIRMACION": 1,
+              "CONFIRMADA": 1,
+              "RECHAZADA": 0,
+              "CANCELADA": 0,
+              "COMPLETADA": 1
+            },
+            "confirmedHours": 3.5,
+            "pendingHours": 1.5,
+            "byRoom": [
+              {
+                "operatingRoomId": "{{roomId}}",
+                "roomCode": "QUIR-01",
+                "roomName": "Quirófano Central 1",
+                "active": true,
+                "totalReservations": 3,
+                "confirmedCount": 1,
+                "completedCount": 1,
+                "pendingCount": 1,
+                "rejectedCount": 0,
+                "cancelledCount": 0,
+                "confirmedHours": 3.5,
+                "utilizationRatePct": 12.5
+              }
+            ]
+          },
+          "evaluatedAtGmt6": "2026-12-10T10:00:00-06:00",
+          "periodStartGmt6": null,
+          "periodEndGmt6": null
+        }
+        """;
+
+        var okClient = CreateAgendaClient((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.OK, validJson)));
+        var ok = await okClient.GetClinicOperatingRoomsUsageAsync("jwt", null, TestContext.Current.CancellationToken);
+        Assert.True(ok.IsSuccess);
+        Assert.Equal(3L, ok.Data!.Data!.TotalReservations);
+        Assert.Equal(3.5m, ok.Data.Data.ConfirmedHours);
+        Assert.Single(ok.Data.Data.ByRoom);
+
+        var badSum = validJson.Replace("\"totalReservations\": 3,", "\"totalReservations\": 9,", StringComparison.Ordinal);
+        var badClient = CreateAgendaClient((_, _) => Task.FromResult(JsonResponse(HttpStatusCode.OK, badSum)));
+        var bad = await badClient.GetClinicOperatingRoomsUsageAsync("jwt", null, TestContext.Current.CancellationToken);
+        Assert.Equal(ProviderFetchOutcome.Unavailable, bad.Outcome);
+        Assert.Equal(BiErrorCodes.AgendaIncompatiblePayload, bad.ErrorCode);
+    }
+
+    [Fact]
     public async Task Clinical_Client_Validates_CompletedEncounters_And_Specialist_Sum()
     {
         var validJson = $$"""
